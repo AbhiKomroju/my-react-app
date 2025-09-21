@@ -1,12 +1,97 @@
-# React + Vite
+# React Performance Demo: Context vs Custom Store
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Performance comparison between React Context API and custom store with selector-based subscriptions.
 
-Currently, two official plugins are available:
+## 🎯 Demo Overview
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+**🟡 Traditional Context (NormalButtons)**
 
-## Expanding the ESLint configuration
+- Problem: Every state change re-renders ALL 100 components
+- Performance: O(n) - 100 re-renders per update
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+**🟢 Optimized Store (OptimizedButtons)**
+
+- Solution: Components subscribe to specific state slices
+- Performance: O(1) - only 2 re-renders per update
+
+## 🚀 Quick Start
+
+```bash
+npm install
+npm run dev
+```
+
+## 📊 Key Difference
+
+```javascript
+// Context: All components re-render
+const { active, setActive } = useContext(NormalContext);
+
+// Store: Only relevant components re-render
+const value = useSelector(store, selector.isFocus, index);
+```
+
+## 🎨 Visual Demo
+
+Click any button and watch:
+
+- **Normal**: All 100 buttons flash (unnecessary re-renders)
+- **Optimized**: Only 2 buttons flash (previous + current)
+
+## 🏗️ Project Structure
+
+```
+src/
+├── NormalButtons.jsx    # Context implementation
+├── OptimizedButtons.jsx # Store implementation
+└── storeClass.js        # Custom Store + useSelector
+```
+
+## 💡 Core Implementation
+
+### Custom Store
+
+```javascript
+class Store {
+  constructor(state) {
+    this.state = state;
+    this.listeners = new Set();
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  update(state) {
+    this.state = state;
+    this.listeners.forEach((listener) => listener(this.state));
+  }
+}
+```
+
+### Selector Hook
+
+```javascript
+export function useSelector(store, selector, ...args) {
+  const [value, setValue] = useState(() => selector(store.state, ...args));
+
+  useEffect(() => {
+    const unsubscribe = store.subscribe((state) =>
+      setValue(selector(state, ...args))
+    );
+    return unsubscribe;
+  }, []);
+
+  return value;
+}
+```
+
+## 📈 Performance Results
+
+| Approach     | Re-renders | Complexity |
+| ------------ | ---------- | ---------- |
+| Context API  | 100        | O(n)       |
+| Custom Store | 2          | O(1)       |
+
+**Tech Stack:** React 19.1.1, Vite 7.1.6, Custom State Management
